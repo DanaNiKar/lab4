@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>Поиск ближайшего объекта (k-d дерево)</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css">
+  <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+  <style>#map{height:100vh}</style>
+</head>
+<body>
+
+Тип:
+<select id="kind">
+  <option value="cafe">Кафе</option>
+  <option value="pharmacy">Аптека</option>
+  <option value="bank">Банк</option>
+</select>
+
+Радиус (м):
+<select id="radius">
+  <option value="500">500</option>
+  <option value="1000" selected>1000</option>
+  <option value="2000">2000</option>
+</select>
+
+<div id="map"></div>
+
+<script>
+const map = L.map("map").setView([56.0106, 92.8526], 12);
+L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png").addTo(map);
+
+let userMarker, nearestMarker, line;
+
+map.on("click", e => {
+  fetch("/nearest", {
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({
+      lat:e.latlng.lat,
+      lon:e.latlng.lng,
+      kind:document.getElementById("kind").value,
+      radius:Number(document.getElementById("radius").value)
+    })
+  })
+  .then(r => r.json())
+  .then(d => {
+    if (d.error) {
+      alert(d.error);
+      return;
+    }
+
+    if (userMarker) map.removeLayer(userMarker);
+    if (nearestMarker) map.removeLayer(nearestMarker);
+    if (line) map.removeLayer(line);
+
+    userMarker = L.marker(e.latlng).addTo(map).bindPopup("Точка поиска").openPopup();
+
+    nearestMarker = L.marker([d.nearest.lat, d.nearest.lon]).addTo(map)
+      .bindPopup(
+        "<b>" + d.nearest.name + "</b><br>" +
+        (d.nearest.address ? d.nearest.address + "<br>" : "") +
+        "Расстояние: " + d.distance + " м"
+      ).openPopup();
+
+    line = L.polyline(
+      [e.latlng, [d.nearest.lat, d.nearest.lon]],
+      {color:"red"}
+    ).addTo(map);
+  });
+});
+</script>
+</body>
+</html>
